@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>مملكة البطاريق — عرض شبه واقعي</title>
+<style>
+  :root{
+    --hud:#0f1830d0; --hudB:#75c8ff55; --line:#dfe8f5;
+    --gold:#ffd54a; --ink:#0e1324;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#fff;color:#111;font-family:system-ui,Segoe UI,Roboto,"Noto Naskh Arabic",Tahoma,sans-serif;overflow:hidden}
+
+  /* خلفية بيضاء + جبال SVG واضحة + أرض ثلج */
+  .scene{position:fixed; inset:0; background:#fff}
+  svg.mountains{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+  .snow-ground{position:absolute; left:0; right:0; bottom:0; height:min(40vh,380px);
+    background:radial-gradient(1200px 60% at 50% 120%, #eaf3ff 10%, #ffffff 60%)}
+  .snow-line{position:absolute; left:0; right:0; bottom:calc(min(40vh,380px)); height:1px; background:#dbe8ff}
+
+  /* نار المخيم */
+  .camp{position:absolute; transform:translate(-50%,-100%); pointer-events:none; z-index:1}
+  .camp .pit{
+    position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+    width:110px; height:24px; border-radius:50%;
+    background:radial-gradient(60% 70% at 50% 50%, #b7c7da55, #9fb2c933 60%, transparent 70%);
+  }
+  .camp .logs{position:absolute; left:50%; bottom:14px; transform:translateX(-50%);
+    width:82px; height:24px; border-radius:6px;
+    background:
+      linear-gradient(25deg,#6b4631,#8c5b3b 60%,#704a33) 0 0/82px 8px no-repeat,
+      linear-gradient(-25deg,#6b4631,#8c5b3b 60%,#704a33) 0 12px/82px 8px no-repeat;}
+  .flame{position:absolute; left:50%; bottom:24px; transform:translateX(-50%);
+    width:26px; height:34px; filter:blur(0.3px);
+    background:
+      radial-gradient(closest-side at 50% 70%, #fff4c7, transparent 70%),
+      radial-gradient(closest-side at 50% 100%, #ffcf5c, transparent 80%);
+    border-radius:50% 50% 45% 55%/55% 45% 55% 45%;
+    animation:flameWob 900ms ease-in-out infinite alternate;
+    mix-blend-mode:plus-lighter;}
+  .flame::before,.flame::after{content:""; position:absolute; inset:-10px -6px -8px -6px; border-radius:50%;
+    background:radial-gradient(closest-side at 50% 70%, #ff9f3a99, transparent 70%); animation:flameUp 1200ms linear infinite;}
+  @keyframes flameWob{to{transform:translateX(-50%) scale(1.06) rotate(-2deg)}}
+  @keyframes flameUp{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+
+  /* ساحة العرض */
+  .arena{position:fixed; inset:0; z-index:2}
+
+  /* البطريق (شبه واقعي) */
+  .penguin{position:absolute; width:98px; height:128px; transform-origin:50% 100%; cursor:pointer; will-change:left,transform}
+  .p-wrap{position:absolute; left:50%; bottom:0; transform:translateX(-50%)}
+  .shadow{position:absolute; left:50%; bottom:-8px; transform:translateX(-50%); width:64px; height:12px; border-radius:50%;
+    background:radial-gradient(50% 60% at 50% 50%, #aebed533, transparent 70%)}
+  .back{position:relative; width:72px; height:104px; border-radius:34px 34px 36px 36px/38px 38px 52px 52px;
+    background:linear-gradient(180deg,#0d1425,#1b2742 55%,#0d1628 100%),radial-gradient(80% 40% at 50% 0%, #ffffff0a 0 60%, transparent 65%);
+    box-shadow:inset 0 0 0 1px #0b142466}
+  .belly{position:absolute; inset:10px 8px 12px; border-radius:28px 28px 34px 34px/20px 20px 44px 44px;
+    background:radial-gradient(70% 60% at 50% 18%, #fff 0 70%, #eef7ff 71% 100%); box-shadow:inset 0 0 0 1px #cfe7ffaa}
+  .mask{position:absolute; top:6px; left:6px; right:6px; height:28px; border-radius:18px 18px 12px 12px/14px 14px 10px 10px; background:linear-gradient(180deg,#0a0f1b,#14233f)}
+  .eye{position:absolute; top:16px; left:20px; width:9px; height:9px; background:#0a0f1b; border-radius:50%; box-shadow:22px 0 0 #0a0f1b}
+  .eye::after{content:""; position:absolute; top:2px; left:2px; width:3px; height:3px; background:#fff; border-radius:50%; box-shadow:22px 0 0 #fff}
+  .beak{position:absolute; top:32px; left:24px; width:18px; height:12px; border-radius:0 10px 10px 0; background:linear-gradient(180deg,#ffbf4f,#e99a2e); box-shadow:0 1px 0 #0003 inset}
+  .wing{position:absolute; top:42px; width:16px; height:34px; border-radius:12px; background:linear-gradient(180deg,#121b31,#20335b)}
+  .wing.l{left:-8px; transform:rotate(-10deg)} .wing.r{right:-8px; transform:rotate(10deg)}
+  .feet{position:absolute; left:12px; bottom:-8px; width:44px; height:16px}
+  .foot{position:absolute; bottom:0; width:20px; height:12px; background:linear-gradient(180deg,#f5a24c,#e9862a); border-radius:14px 14px 4px 4px}
+  .foot.r{right:0}
+
+  /* جلوس قرب النار */
+  .sit .back{height:96px} .sit .feet{bottom:-10px}
+  .sit .wing.l{transform:rotate(-18deg)} .sit .wing.r{transform:rotate(18deg)}
+
+  /* الملك الذهبي */
+  .legendary .back{background:linear-gradient(180deg,#7e5d00,#1a1405 45%,#7e5d00 72%,#221a00); box-shadow:inset 0 0 0 1px #372800aa, 0 0 14px #ffe48a66}
+  .legendary .belly{background:radial-gradient(60% 60% at 50% 18%, #fff8d4 0 70%, #ffefb3 71% 100%); box-shadow:inset 0 0 0 1px #ffe9a855}
+  .legendary .beak,.legendary .foot{background:linear-gradient(180deg,var(--gold),#ffb300)}
+  .crown{position:absolute; left:50%; top:-14px; transform:translateX(-50%) rotate(-4deg); font-size:22px}
+
+  .penguin.active{z-index:5; filter:drop-shadow(0 8px 16px #0003)}
+  .penguin.dim{opacity:.35; filter:saturate(.85)}
+
+  /* بطاقة المعلومات الطويلة */
+  .panel{position:fixed; left:50%; transform:translateX(-50%); bottom:12px; width:min(960px, calc(100vw - 24px)); z-index:10;
+    background:#0f1830dd; color:#eaf5ff; border:1px solid var(--hudB); border-radius:16px; padding:12px; backdrop-filter:blur(10px);
+    display:grid; grid-template-columns:86px 1fr; gap:12px; align-items:start; box-shadow:0 12px 30px #0007}
+  .panel[hidden]{display:none}
+  .avatar{width:76px; height:96px; position:relative}
+  .panel h2{margin:0 0 4px; font-size:clamp(16px,3vw,22px)}
+  .latin{color:#a6c7ff; font-style:italic; font-size:14px}
+  .facts{margin:8px 0 0; padding-left:1em}
+  .facts li{margin:4px 0; line-height:1.6}
+  .badge{border:1px solid #5ad8ff66; padding:2px 8px; border-radius:999px; font-size:12px; margin-inline-end:6px}
+  .btn{border:1px solid var(--hudB); background:#0b142b; color:#dff7ff; border-radius:10px; padding:6px 10px; cursor:pointer; font-weight:600}
+  .btn:active{transform:translateY(1px)}
+
+  /* أزرار عائمة (بدون شريط) */
+  .floating{position:fixed; z-index:6; display:flex; gap:8px}
+  .lang{top:10px; right:12px}
+  .tools{bottom:12px; left:12px}
+  .floating button{border:1px solid var(--hudB); background:var(--hud); color:#eaf5ff; border-radius:12px; padding:8px 12px; cursor:pointer}
+
+  @media (max-width:760px){
+    .penguin{width:86px; height:112px}
+    .avatar{width:64px; height:84px}
+    .panel{grid-template-columns:70px 1fr}
+  }
+</style>
+</head>
+<body>
+  <!-- خلفية + جبال -->
+  <div class="scene">
+    <svg class="mountains" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#eef6ff"/>
+          <stop offset="100%" stop-color="#dfeeff"/>
+        </linearGradient>
+      </defs>
+      <!-- طبقة بعيدة -->
+      <path d="M0,560 L180,420 300,520 470,380 680,520 860,410 1010,520 1200,420 1440,560 1440,900 0,900Z" fill="url(#ridge)" opacity="0.9"/>
+      <path d="M0,560 L180,420 300,520 470,380 680,520 860,410 1010,520 1200,420 1440,560"
+            fill="none" stroke="#cfe2ff" stroke-width="4" opacity=".9"/>
+      <!-- طبقة أقرب -->
+      <path d="M0,610 L120,500 240,600 360,520 520,640 700,520 860,640 980,540 1140,650 1300,520 1440,620 1440,900 0,900Z" fill="#d7e8ff"/>
+      <path d="M0,610 L120,500 240,600 360,520 520,640 700,520 860,640 980,540 1140,650 1300,520 1440,620"
+            fill="none" stroke="#b9d7ff" stroke-width="3" opacity=".95"/>
+    </svg>
+    <div class="snow-ground"></div>
+    <div class="snow-line"></div>
+  </div>
+
+  <!-- معسكران للنار -->
+  <div class="camp" id="camp1" style="left:18%; bottom:calc(min(40vh,380px));">
+    <div class="pit"></div><div class="logs"></div><div class="flame"></div>
+  </div>
+  <div class="camp" id="camp2" style="left:78%; bottom:calc(min(40vh,380px));">
+    <div class="pit"></div><div class="logs"></div><div class="flame"></div>
+  </div>
+
+  <!-- ساحة العرض -->
+  <div class="arena" id="arena"></div>
+
+  <!-- بطاقة المعلومات -->
+  <section id="panel" class="panel" hidden>
+    <div class="avatar" id="panelAvatar"></div>
+    <div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <h2 id="panelTitle">—</h2>
+        <span class="latin" id="panelLatin"></span>
+        <span id="badges"></span>
+        <button class="btn" id="closePanel" style="margin-inline-start:auto">×</button>
+      </div>
+      <ul class="facts" id="facts"></ul>
+      <div style="margin-top:8px">
+        <button class="btn" id="renameLegend" hidden>👑 تغيير اسم الملك</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- أزرار عائمة -->
+  <div class="floating lang"><button id="langBtn">English</button></div>
+  <div class="floating tools"><button id="hintBtn">💡 تلميح</button><button id="royalBtn">👑 نداء الملك</button></div>
+
+<script>
+/* ================== بيانات ثنائية اللغة ================== */
+const i18n = {
+  ar: {
+    title: "مملكة البطاريق — عرض شبه واقعي",
+    btnLang: "English",
+    btnHint: "💡 تلميح",
+    btnRoyal: "👑 نداء الملك",
+    rename: "👑 تغيير اسم الملك",
+    legendPrompt: "اكتب الاسم داخل القوسين لملك البطاريق:",
+    modes: {wander:"يتحرك", idle:"ثابت", camp:"قرب النار"},
+    facts: {
+      emperor: [
+        "أكبر أنواع البطاريق؛ يصل الطول لنحو 120 سم.",
+        "يتحمّل برد القطب الجنوبي عبر تكدّس جماعي لتبادل الحرارة.",
+        "يغوص لعمق يتجاوز 500 م بحثًا عن الأسماك والحبار.",
+        "يمتاز بخطوات ثابتة ووقفة وقورة.",
+        "دورة حضانة البيض لدى الذكر أثناء الشتاء."
+      ],
+      adelie: [
+        "نشِط جدًا ويعيش في مستعمرات كبيرة.",
+        "يمتاز بحلقة عين بيضاء واضحة.",
+        "يقفز بين الكتل الجليدية بخفّة.",
+        "نظامه الغذائي يعتمد على الكريل والأسماك الصغيرة.",
+        "صوته حاد ويُسمع من مسافة."
+      ],
+      gentoo: [
+        "ثاني أسرع بطريق على اليابسة.",
+        "ذيل مرتفع عند المشي، وخوذة بيضاء على الرأس.",
+        "يشتهر بأعشاش من الحصى.",
+        "سبّاح بارع يصل 36 كم/س تحت الماء.",
+        "سلوكه ودود نسبيًا."
+      ],
+      chinstrap: [
+        "الخط الأسود تحت الذقن ميزة السلالة.",
+        "يعيش على المنحدرات الصخرية الثلجية.",
+        "سريع الحركة وصوته عالٍ.",
+        "يعتمد على الكريل بشكل رئيسي.",
+        "أحجام مستعمراته ضخمة."
+      ],
+      macaroni: [
+        "خصلة صفراء فوق الرأس (ريش مزخرف).",
+        "يُعد من البطاريق المهاجرة لمسافات طويلة.",
+        "حسّاس للتغيّر البيئي.",
+        "حركات رأس راقصة عند التودّد.",
+        "يقيم أعشاشًا كثيفة قرب الساحل."
+      ],
+      little: [
+        "أصغر الأنواع (حوالي 1 كجم).",
+        "ريش أزرق مائل للرمادي.",
+        "يخرج ليلًا إلى البرّ غالبًا.",
+        "تغذيته على الأسماك الصغيرة والسردين.",
+        "فضولي ويقترب من البشر أحيانًا."
+      ],
+      legend: [
+        "بطريق ذهبي لامع — أسطوري في أرض الجليد.",
+        "يمشي بوقار ويُلهم بقية البطاريق.",
+        "نداؤه يجمع البطاريق على الانزلاق.",
+        "قائد نبيل يحافظ على النظام.",
+        "يحب الوقوف في المنتصف ليراه الجميع."
+      ]
+    },
+    latin: {
+      emperor:"Aptenodytes forsteri", adelie:"Pygoscelis adeliae", gentoo:"Pygoscelis papua",
+      chinstrap:"Pygoscelis antarcticus", macaroni:"Eudyptes chrysolophus", little:"Eudyptula minor",
+      legend:"Spheniscus aurea (أسطوري)"
+    },
+    badgeSize:"الحجم", badgeMass:"الوزن", badgeStatus:"الحالة"
+  },
+  en: {
+    title: "Penguin Realm — Semi-Realistic Showcase",
+    btnLang: "العربية",
+    btnHint: "💡 Hint",
+    btnRoyal: "👑 Royal Call",
+    rename: "👑 Rename the King",
+    legendPrompt: "Type the name inside the king’s parentheses:",
+    modes: {wander:"moving", idle:"idle", camp:"by the fire"},
+    facts: {
+      emperor: [
+        "Largest penguin (up to ~120 cm tall).",
+        "Endures Antarctic cold via communal huddling.",
+        "Dives beyond 500 m for fish and squid.",
+        "Steady gait and dignified posture.",
+        "Males incubate the egg during winter."
+      ],
+      adelie: [
+        "Very active; forms large colonies.",
+        "Distinct white eye ring.",
+        "Nimble jumps across ice blocks.",
+        "Diet relies on krill and small fish.",
+        "High-pitched, far-carrying calls."
+      ],
+      gentoo: [
+        "Second-fastest waddler on land.",
+        "Tail held high; white ‘helmet’ on head.",
+        "Famous for pebble nests.",
+        "Excellent swimmer (up to ~36 km/h).",
+        "Relatively friendly behavior."
+      ],
+      chinstrap: [
+        "Black line under chin is the hallmark.",
+        "Lives on icy, rocky slopes.",
+        "Quick and loud.",
+        "Feeds mainly on krill.",
+        "Colonies can be enormous."
+      ],
+      macaroni: [
+        "Yellow crest feathers (fancy ‘macaroni’).",
+        "Long-distance migrant.",
+        "Sensitive to environmental change.",
+        "Head-bobbing courtship display.",
+        "Dense nesting near coasts."
+      ],
+      little: [
+        "Smallest species (~1 kg).",
+        "Bluish-grey plumage.",
+        "Often comes ashore at night.",
+        "Eats small fish and sardines.",
+        "Curious; may approach humans."
+      ],
+      legend: [
+        "A gleaming golden penguin — legendary.",
+        "Walks with poise, inspiring others.",
+        "His call triggers group sliding.",
+        "A noble leader who keeps order.",
+        "Loves the spotlight at center stage."
+      ]
+    },
+    latin: {
+      emperor:"Aptenodytes forsteri", adelie:"Pygoscelis adeliae", gentoo:"Pygoscelis papua",
+      chinstrap:"Pygoscelis antarcticus", macaroni:"Eudyptes chrysolophus", little:"Eudyptula minor",
+      legend:"Spheniscus aurea (Legendary)"
+    },
+    badgeSize:"Size", badgeMass:"Mass", badgeStatus:"Status"
+  }
+};
+
+const SPECIES = [
+ {id:'emperor', name_ar:'الإمبراطور', name_en:'Emperor', size_ar:'الأكبر', size_en:'largest', mass_ar:'حتى 40 كجم', mass_en:'up to 40 kg', status_ar:'مهدد منخفض', status_en:'Least Concern'},
+ {id:'adelie', name_ar:'أديلي', name_en:'Adélie', size_ar:'متوسط', size_en:'medium', mass_ar:'3–6 كجم', mass_en:'3–6 kg', status_ar:'مستقر', status_en:'Stable'},
+ {id:'gentoo', name_ar:'جِنتو', name_en:'Gentoo', size_ar:'متوسط كبير', size_en:'medium-large', mass_ar:'5–8 كجم', mass_en:'5–8 kg', status_ar:'يتزايد', status_en:'Increasing'},
+ {id:'chinstrap', name_ar:'شريطيّ الذقن', name_en:'Chinstrap', size_ar:'متوسط', size_en:'medium', mass_ar:'3–5 كجم', mass_en:'3–5 kg', status_ar:'محليًا يتناقص', status_en:'Locally decreasing'},
+ {id:'macaroni', name_ar:'ماكاروني', name_en:'Macaroni', size_ar:'متوسط', size_en:'medium', mass_ar:'4–7 كجم', mass_en:'4–7 kg', status_ar:'حسّاس', status_en:'Sensitive'},
+ {id:'little', name_ar:'الصغير (الأزرق)', name_en:'Little (Blue)', size_ar:'الصغير', size_en:'smallest', mass_ar:'≈1 كجم', mass_en:'≈1 kg', status_ar:'محلي', status_en:'Local'}
+];
+const LEGEND = {id:'legend', name_ar:'البطريق الزنجباري', name_en:'Zanjibari Penguin', legendary:true,
+  size_ar:'ملك البطاريق', size_en:'Penguin King', mass_ar:'—', mass_en:'—',
+  status_ar:'أسطورة', status_en:'Legend'};
+
+let LANG = 'ar';
+let legendSuffix = ' (الاسم)';
+
+/* ================== صوت (انزلاق/قفز) ================== */
+let AC, master; function ensureAudio(){ if(AC) return; AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=0.28; master.connect(AC.destination); }
+function sJump(){ if(!AC) return; const o=AC.createOscillator(), g=AC.createGain(); o.type='sine'; o.frequency.setValueAtTime(520,AC.currentTime); o.frequency.exponentialRampToValueAtTime(220,AC.currentTime+0.18); g.gain.setValueAtTime(0.0001,AC.currentTime); g.gain.exponentialRampToValueAtTime(0.3,AC.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+0.22); o.connect(g).connect(master); o.start(); o.stop(AC.currentTime+0.24); }
+function sSlide(d=0.6,i=1){ if(!AC) return; const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate); const dta=b.getChannelData(0); for(let i=0;i<dta.length;i++) dta[i]=(Math.random()*2-1)*0.5; const src=AC.createBufferSource(); src.buffer=b; const g=AC.createGain(); g.gain.value=0.12*Math.min(2,i); const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=400; src.connect(hp).connect(g).connect(master); src.start(); }
+
+/* ================== بناء بطريق ================== */
+function pDOM(isLegend=false){
+  const wrap=document.createElement('div'); wrap.className='p-wrap';
+  wrap.innerHTML=`${isLegend?'<div class="crown">👑</div>':''}
+    <div class="back">
+      <div class="mask"></div><div class="belly"></div>
+      <div class="eye"></div><div class="beak"></div>
+      <div class="wing l"></div><div class="wing r"></div>
+      <div class="feet"><div class="foot l"></div><div class="foot r"></div></div>
+    </div><div class="shadow"></div>`;
+  return wrap;
+}
+
+function makePenguin(data, mode='wander', x=null){
+  const el=document.createElement('div');
+  el.className='penguin'+(data.legendary?' legendary':'');
+  el.dataset.id=data.id;
+  el.dataset.mode=mode;
+  el.appendChild(pDOM(!!data.legendary));
+
+  const groundH=Math.min(40*innerHeight/100,380), gy=innerHeight-groundH-6;
+  const px = x ?? Math.random()*(innerWidth-120)+60;
+  el.style.left=px+'px'; el.style.top=gy+'px';
+  el.style.scale=Math.random()>.5?'-1 1':'1';
+
+  el._vx = (mode==='wander'? (1+Math.random()*1.2)*(Math.random()>.5?1:-1):0);
+  el._vy = 0; el._stepT=0; el._tilt=(Math.random()*6-3);
+
+  if(mode==='camp'){ el.classList.add('sit'); // قرب النار تلقائيًا
+    const c1=document.getElementById('camp1'), c2=document.getElementById('camp2');
+    const target = Math.abs(px-c1.offsetLeft)<Math.abs(px-c2.offsetLeft)?c1:c2;
+    const tx = target.offsetLeft + (Math.random()<.5? -46:46);
+    el.style.left=tx+'px'; el.style.scale=(tx<target.offsetLeft)?'1':'-1 1';
+  }
+
+  el.addEventListener('pointerdown',()=>{ensureAudio(); focus(el)});
+  if(data.legendary){ el.addEventListener('dblclick', royalCall); }
+
+  return el;
+}
+
+/* ================== واجهة و I18N ================== */
+const langBtn=document.getElementById('langBtn');
+const hintBtn=document.getElementById('hintBtn');
+const royalBtn=document.getElementById('royalBtn');
+langBtn.onclick=()=>toggleLang();
+hintBtn.onclick=()=>alert(LANG==='ar'?'اضغط أي بطريق لعرض المعلومات. اضغط مرتين على الملك لتفعيل نداء الملك (انزلاق جماعي لبضع ثوانٍ).':'Tap a penguin to see details. Double-tap the King to trigger Royal Call (group sliding for a few seconds).');
+royalBtn.onclick=()=>royalCall();
+
+function applyLang(){
+  document.title = i18n[LANG].title;
+  langBtn.textContent = i18n[LANG].btnLang;
+  hintBtn.textContent = i18n[LANG].btnHint;
+  royalBtn.textContent = i18n[LANG].btnRoyal;
+  document.getElementById('renameLegend').textContent=i18n[LANG].rename;
+
+  // اتجاه
+  document.documentElement.lang = LANG;
+  document.documentElement.dir  = (LANG==='ar'?'rtl':'ltr');
+}
+function toggleLang(){ LANG = (LANG==='ar'?'en':'ar'); applyLang(); if(active) focus(active); }
+
+/* ================== حركة واقعية سلسة + تصادمات خفيفة ================== */
+let active=null; let royalTimer=null;
+function tick(){
+  const W=innerWidth;
+  document.querySelectorAll('.penguin').forEach(p=>{
+    const mode=p.dataset.mode;
+    if(mode!=='wander') return;
+
+    // حركة أفقية سلسة
+    let x=parseFloat(p.style.left)||0;
+    x += p._vx;
+    if(x<20){x=20; p._vx=Math.abs(p._vx); p.style.scale='1'}
+    if(x>W-120){x=W-120; p._vx=-Math.abs(p._vx); p.style.scale='-1 1'}
+    p.style.left=x+'px';
+
+    // خطوات + أجنحة
+    p._stepT+=Math.abs(p._vx)*0.12;
+    const step=Math.sin(p._stepT);
+    const wrap=p.querySelector('.p-wrap');
+    wrap.style.transform=`translateX(-50%) translateY(${step*-1.4}px) rotate(${p._tilt + step*1.2}deg)`;
+    p.querySelector('.wing.l').style.transform=`rotate(${-8 + step*-10}deg)`;
+    p.querySelector('.wing.r').style.transform=`rotate(${8 + step*10}deg)`;
+    p.querySelector('.foot.l').style.transform=`translateY(${Math.max(0,-step*2)}px)`;
+    p.querySelector('.foot.r').style.transform=`translateY(${Math.max(0, step*2)}px)`;
+
+    // انزلاق قصير أحيانًا
+    if(Math.random()<0.0016){
+      const sign=(p.style.scale==='-1 1')?-1:1;
+      p._vx = 3.0*sign; sSlide(0.6,1.2);
+      setTimeout(()=>{ p._vx*=0.5; }, 700);
+    }
+    // قفزة خفيفة نادرة
+    if(Math.random()<0.0009){
+      p._vy=-8; sJump();
+      const gy=parseFloat(p.style.top)||0; let t=0;
+      (function jump(){
+        t++; p._vy+=0.55;
+        let y=gy+p._vy;
+        if(y>gy){ y=gy; p._vy=0; }
+        p.style.top=y+'px';
+        if(t<28 && p._vy) requestAnimationFrame(jump);
+      })();
+    }
+  });
+
+  // تصادمات لطيفة
+  const list=[...document.querySelectorAll('.penguin')].filter(p=>p.dataset.mode==='wander');
+  for(let i=0;i<list.length;i++){
+    for(let j=i+1;j<list.length;j++){
+      const a=list[i], b=list[j];
+      const ax=parseFloat(a.style.left)+44, ay=parseFloat(a.style.top)+88;
+      const bx=parseFloat(b.style.left)+44, by=parseFloat(b.style.top)+88;
+      const dx=ax-bx, dy=ay-by, d=Math.hypot(dx,dy);
+      if(d<38){
+        const push=(38-d)/38*0.5;
+        a._vx+=(dx/d)*push; b._vx-=(dx/d)*push;
+      }
+    }
+  }
+
+  requestAnimationFrame(tick);
+}
+
+/* نداء الملك: انزلاق جماعي لبضع ثوانٍ */
+function royalCall(){
+  ensureAudio();
+  if(royalTimer) return;
+  const all=[...document.querySelectorAll('.penguin')];
+  all.forEach(p=>{
+    if(p.dataset.mode!=='wander') return;
+    const sign=(p.style.scale==='-1 1')?-1:1;
+    p._vx=(3+Math.random()*1.2)*sign; sSlide(0.65,1.3);
+  });
+  royalTimer=setTimeout(()=>{ all.forEach(p=>{ p._vx*=0.5; }); royalTimer=null; }, 2200);
+}
+
+/* ================== بطاقة المعلومات ================== */
+const panel=document.getElementById('panel');
+function focus(p){
+  if(active===p){ closePanel(); return; }
+  document.querySelectorAll('.penguin').forEach(e=>{ if(e!==p) e.classList.add('dim'); });
+  p.classList.add('active'); active=p;
+
+  const id=p.dataset.id;
+  const sp = id==='legend'? LEGEND : SPECIES.find(s=>s.id===id);
+  const name = (LANG==='ar'? (sp.name_ar||sp.name) : (sp.name_en||sp.name)) + (id==='legend'? legendSuffix:'');
+  document.getElementById('panelTitle').textContent = name;
+  document.getElementById('panelLatin').textContent = i18n[LANG].latin[id] || '';
+  const badges=document.getElementById('badges'); badges.innerHTML='';
+  const badge = (txt)=>{ const b=document.createElement('span'); b.className='badge'; b.textContent=txt; badges.appendChild(b); };
+  badge((LANG==='ar'? i18n.ar.badgeSize: i18n.en.badgeSize)+": "+(LANG==='ar'?(sp.size_ar):(sp.size_en)));
+  badge((LANG==='ar'? i18n.ar.badgeMass: i18n.en.badgeMass)+": "+(LANG==='ar'?(sp.mass_ar):(sp.mass_en)));
+  badge((LANG==='ar'? i18n.ar.badgeStatus: i18n.en.badgeStatus)+": "+(LANG==='ar'?(sp.status_ar):(sp.status_en)));
+  badge(LANG==='ar'? (p.dataset.mode==='wander'?i18n.ar.modes.wander:(p.dataset.mode==='camp'?i18n.ar.modes.camp:i18n.ar.modes.idle))
+                   : (p.dataset.mode==='wander'?i18n.en.modes.wander:(p.dataset.mode==='camp'?i18n.en.modes.camp:i18n.en.modes.idle)));
+
+  // صورة مصغرة
+  const avatar=document.getElementById('panelAvatar'); avatar.innerHTML='';
+  avatar.appendChild(p.querySelector('.back').parentElement.cloneNode(true));
+
+  // حقائق طويلة
+  const factsList=document.getElementById('facts'); factsList.innerHTML='';
+  (i18n[LANG].facts[id]||[]).forEach(line=>{
+    const li=document.createElement('li'); li.textContent=line; factsList.appendChild(li);
+  });
+
+  document.getElementById('renameLegend').hidden = id!=='legend';
+  panel.hidden=false;
+}
+function closePanel(){
+  panel.hidden=true;
+  document.querySelectorAll('.penguin').forEach(e=>e.classList.remove('active','dim'));
+  active=null;
+}
+document.getElementById('closePanel').onclick=closePanel;
+document.getElementById('renameLegend').onclick=()=>{
+  const s=prompt(i18n[LANG].legendPrompt, LANG==='ar'?'مؤيّد':'Moayad');
+  if(!s) return; legendSuffix=` (${s})`; if(active) focus(active);
+};
+
+/* ================== تهيئة ================== */
+function init(){
+  applyLang();
+  const A=document.getElementById('arena');
+  // 6 أنواع = 6 بطاريق، نوزّع الأوضاع: 3 تتحرك، 2 ثابتة، 1 قرب النار
+  const modes = ['wander','wander','wander','idle','idle','camp'];
+  SPECIES.forEach((sp, i)=>{
+    A.appendChild(makePenguin({id:sp.id}, modes[i]));
+  });
+  // الملك الذهبي (يتحرّك)
+  A.appendChild(makePenguin({id:'legend', legendary:true}, 'wander', innerWidth*0.5));
+
+  // ثبّت الجالسين/الثابتين شكليًا
+  document.querySelectorAll('.penguin').forEach(p=>{
+    if(p.dataset.mode!=='wander'){
+      const w=p.querySelector('.p-wrap');
+      w.style.transform='translateX(-50%)';
+      p.querySelector('.wing.l').style.transform='rotate(-4deg)';
+      p.querySelector('.wing.r').style.transform='rotate(4deg)';
+    }
+  });
+
+  requestAnimationFrame(tick);
+}
+window.addEventListener('resize', ()=>{
+  const groundH=Math.min(40*innerHeight/100,380), gy=innerHeight-groundH-6;
+  document.querySelectorAll('.penguin').forEach(p=>p.style.top=gy+'px');
+});
+addEventListener('pointerdown', ensureAudio, {once:true});
+addEventListener('keydown', ensureAudio, {once:true});
+init();
+</script>
+</body>
+</html>
